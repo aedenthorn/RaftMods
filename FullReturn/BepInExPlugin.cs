@@ -32,7 +32,7 @@ namespace FullReturn
             modEnabled = Config.Bind<bool>("General", "ModEnabled", true, "Enable mod");
 			isDebug = Config.Bind<bool>("General", "IsDebug", true, "Enable debug");
 			returnFortification = Config.Bind<bool>("Options", "ReturnFortification", true, "Return fortificiation costs");
-			returnPercent = Config.Bind<float>("Options", "ReturnPercent", 1f, "Decimal portion to return");
+			returnPercent = Config.Bind<float>("Options", "ReturnFraction", 1f, "Decimal portion to return");
 
             Harmony.CreateAndPatchAll(Assembly.GetExecutingAssembly(), null);
         }
@@ -92,7 +92,6 @@ namespace FullReturn
 
         public static IEnumerator RemoveBlockCoroutine(Block block, Network_Player playerRemovingBlock, bool updateRaftBounds)
         {
-            RaftBounds ___raftBounds = AccessTools.StaticFieldRefAccess<BlockCreator, RaftBounds>("raftBounds");
             List<Block> ___placedBlocks = AccessTools.StaticFieldRefAccess<BlockCreator, List<Block>>("placedBlocks");
             if (block != null)
             {
@@ -105,7 +104,7 @@ namespace FullReturn
             Dbgl($"got {list.Count} destroyed blocks");
             if (updateRaftBounds)
             {
-                ___raftBounds.RemovedWalkableBlocks(list);
+                ComponentManager<RaftBounds>.Value.RemovedWalkableBlocks(list);
             }
             if (BlockCreator.RemoveBlockCallStack != null)
             {

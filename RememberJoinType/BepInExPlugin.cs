@@ -60,7 +60,7 @@ namespace RememberJoinType
         {
             public static void Postfix(NewGameBox __instance, Dropdown ___authSettingDropdown)
             {
-                if (!modEnabled.Value)
+                if (!modEnabled.Value || ___authSettingDropdown?.options is null)
                     return;
                 var path = Path.Combine(AedenthornUtils.GetAssetPath(context, true), SaveAndLoad.CurrentGameFileName);
                 if (File.Exists(path) && Enum.TryParse<RequestJoinAuthSetting>(File.ReadAllText(path), out RequestJoinAuthSetting setting))
@@ -70,7 +70,7 @@ namespace RememberJoinType
                         ___authSettingDropdown.value = i;
                         if (__instance.CheckAuthSettingFromDropdown() == setting)
                         {
-                            Dbgl($"Set dropdown to {setting} for world {SaveAndLoad.WorldToLoad.name}");
+                            Dbgl($"Set dropdown to {setting} for world {SaveAndLoad.WorldToLoad?.name}");
                             return;
                         }
                     }
