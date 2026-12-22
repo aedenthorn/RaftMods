@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace QuickStore
 {
-    [BepInPlugin("aedenthorn.QuickStore", "Quick Store", "0.5.2")]
+    [BepInPlugin("aedenthorn.QuickStore", "Quick Store", "0.5.3")]
     public class BepInExPlugin: BaseUnityPlugin
     {
         public static BepInExPlugin context;
@@ -75,7 +75,7 @@ namespace QuickStore
                 InventoryPickup ip = AccessTools.FieldRefAccess<PlayerInventory, InventoryPickup>(pi, "inventoryPickup");
                 foreach (var slot in pi.allSlots)
                 {
-                    if (slot.itemInstance is null || disallowedList.Contains(slot.itemInstance.UniqueName) || disallowedTypeList.Contains(slot.itemInstance.settings_recipe?.CraftingCategory.ToString()) || (!storeFromHotbar.Value && pi.hotbar.ContainsSlot(slot)))
+                    if (slot.itemInstance is null || disallowedList.Contains(slot.itemInstance.UniqueName) || disallowedTypeList.Contains(slot.itemInstance.settings_recipe?.CraftingCategory.ToString()) || (!storeFromHotbar.Value && pi.hotbar?.ContainsSlot(slot) == true))
                         continue;
                     string slotName = slot.itemInstance.UniqueName;
                     int originalAmount = slot.itemInstance.Amount;
@@ -130,24 +130,26 @@ namespace QuickStore
 
                     foreach (var ic in ics)
                     {
-                        if (ic.collectedItems == null)
+                        if (ic?.collectedItems?.Count < 1)
                             continue;
+
                         for (int k = ic.collectedItems.Count - 1; k >= 0; k--)
                         {
                             PickupItem_Networked pin = ic.collectedItems[k];
-                            if (pin?.gameObject?.activeSelf != true || pin?.PickupItem?.yieldHandler?.Yield?.Count <= 0)
+                            if (pin?.gameObject?.activeSelf != true || pin?.PickupItem?.yieldHandler?.Yield == null || pin.PickupItem.yieldHandler.Yield.Count <= 0)
                                 continue;
                             for (int i = pin.PickupItem.yieldHandler.Yield.Count - 1; i >= 0; i--)
                             {
-                                if (pin.PickupItem.yieldHandler.Yield[i]?.item == null)
+                                var yield = pin.PickupItem.yieldHandler.Yield[i];
+                                if (yield?.item == null)
                                 {
                                     continue;
                                 }
-                                int remain = pin.PickupItem.yieldHandler.Yield[i].amount;
-                                int amount = pin.PickupItem.yieldHandler.Yield[i].amount;
-                                Dbgl($"Trying to store from net: {pin.PickupItem.yieldHandler.Yield[i].item.UniqueName} x{remain}");
-                                TryStore(player.transform.position, pin.PickupItem.yieldHandler.Yield[i].item, amount, ref remain);
-                                if (remain != pin.PickupItem.yieldHandler.Yield[i].amount)
+                                int remain = yield.amount;
+                                int amount = remain;
+                                Dbgl($"Trying to store from net: {yield.item.UniqueName} x{remain}");
+                                TryStore(player.transform.position, yield.item, amount, ref remain);
+                                if (remain != yield.amount)
                                 {
                                     Collider[] componentsInChildren = pin.GetComponentsInChildren<Collider>();
                                     if (componentsInChildren != null)
@@ -184,6 +186,8 @@ namespace QuickStore
                 }
                 if (storeEggs.Value)
                 {
+                    Dbgl($"Trying to store eggs");
+
                     var pns = SingletonGeneric<GameManager>.Singleton?.lockedPivot?.gameObject?.GetComponentsInChildren<PickupItem_Networked>();
                     if (pns != null)
                     {
@@ -194,7 +198,7 @@ namespace QuickStore
                             {
                                 for (int j = 0; j < pns[i].PickupItem.yieldHandler.Yield.Count; j++)
                                 {
-                                    if (pns[i].PickupItem.yieldHandler.Yield[j].item.UniqueName == "Egg")
+                                    if (pns[i].PickupItem.yieldHandler.Yield[j].item?.UniqueName == "Egg")
                                     {
                                         int remain = pns[i].PickupItem.yieldHandler.Yield[j].amount;
                                         int amount = remain;
@@ -239,6 +243,8 @@ namespace QuickStore
                 }
                 if (storeGrown.Value)
                 {
+                    Dbgl($"Trying to store plants");
+
                     var plots = FindObjectsOfType<Cropplot>().Where(c => !(c is Cropplot_Grass) && (range.Value < 0 || Vector3.Distance(c.transform.position, player.transform.position) <= range.Value));
                     var beehives = FindObjectsOfType<BeeHive>().ToList();
                     var uic = AccessTools.FieldRefAccess<Network_Player, PlayerItemManager>(player, "playerItemManager").useItemController;
@@ -276,8 +282,7 @@ namespace QuickStore
                                         PlantComponent pc = ic.obj.GetComponent<PlantComponent>();
                                         if (pc != null)
                                         {
-                                            Dbgl($"Reserving {item.UniqueName} for replant");
-                                            remain--;
+                                            Dbgl($"Using {item.UniqueName} for replant");
                                             replant = true;
                                         }
                                     }
@@ -290,7 +295,6 @@ namespace QuickStore
                                     if (plant.pickupComponent.dropper != null)
                                     {
                                         var asset = AccessTools.FieldRefAccess<RandomDropper, SO_RandomDropper>(plant.pickupComponent.dropper, "randomDropperAsset");
-                                        bool replantRandomThis = false;
                                         if(!replant && !replantRandom && replantGrown.Value)
                                         {
                                             foreach (var i in asset.randomizer.items)
@@ -304,37 +308,34 @@ namespace QuickStore
                                                     {
                                                         Dbgl($"Using random seed drop {itemBase.UniqueName} for replant");
                                                         replantRandom = true;
-                                                        replantRandomThis = true;
                                                         break;
                                                     }
                                                 }
                                             }
                                         }
-                                        if (!replantRandomThis)
+                                        Item_Base[] randomItems = plant.pickupComponent.dropper.GetRandomItems();
+                                        foreach (var item2 in randomItems)
                                         {
-                                            Item_Base[] randomItems = plant.pickupComponent.dropper.GetRandomItems();
-                                            foreach(var item2 in randomItems)
+                                            if (item2 is null)
+                                                continue;
+                                            int remain2 = 1;
+                                            Dbgl($"Trying to store random plant drop: {item2.UniqueName} x{1}");
+                                            TryStore(player.transform.position, item2, 1, ref remain2);
+                                            if (remain2 > 0)
                                             {
-                                                if (item2 is null)
-                                                    continue;
-                                                int remain2 = 1;
-                                                Dbgl($"Trying to store random plant drop: {item2.UniqueName} x{1}");
-                                                TryStore(player.transform.position, item2, 1, ref remain2);
-                                                if(remain2 > 0)
-                                                {
-                                                    Dbgl($"\tSending {item2.UniqueName} x{remain2} left over random drop to player inventory");
+                                                Dbgl($"\tSending {item2.UniqueName} x{remain2} left over random drop to player inventory");
 
-                                                    pi.AddItem(item2.UniqueName, remain2);
-                                                }
+                                                pi.AddItem(item2.UniqueName, remain2);
                                             }
                                         }
                                     }
 
                                     if (remain != 0)
                                     {
-                                        Dbgl($"\tSending {item.UniqueName} x{remain} left over to player inventory");
+                                        Dbgl($"\tSending {item.UniqueName} x{remain} left over to player inventory (was {pi.GetItemCount(item.UniqueName)})");
 
                                         pi.AddItem(item.UniqueName, remain);
+                                        Dbgl($"\tSent {item.UniqueName} x{remain} left over to player inventory (now {pi.GetItemCount(item.UniqueName)})");
                                     }
                                 }
 
@@ -344,6 +345,8 @@ namespace QuickStore
                                 PickupObjectManager.RemovePickupItem(plant.pickupComponent.networkID);
                                 if (replant || replantRandom)
                                 {
+                                    Dbgl($"Doing replant");
+
                                     Message_PlantSeed message_PlantSeed = new Message_PlantSeed(Messages.PlantManager_PlantSeed, player.PlantManager, plot, plant, false);
                                     if (Raft_Network.IsHost)
                                     {
@@ -406,7 +409,7 @@ namespace QuickStore
             }
         }
 
-        private void TryStore(Vector3 position, Item_Base item, int amount, ref int remain)
+        private void    TryStore(Vector3 position, Item_Base item, int amount, ref int remain)
         {
             if (disallowedList.Contains(item.UniqueName) || disallowedTypeList.Contains(item.settings_recipe?.CraftingCategory.ToString()))
                 return;

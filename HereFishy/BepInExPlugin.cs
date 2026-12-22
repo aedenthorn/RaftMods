@@ -142,10 +142,7 @@ namespace HereFishy
                     yield return null;
                 }
                 channelgroup.setVolume(origVolume);
-                if (nic != null)
-                {
-                    nic.Destroy();
-                }
+                nic?.Destroy();
                 player.Inventory.AddItem(rItem.UniqueName, 1);
                 if (consumeBait.Value)
                 {
@@ -156,6 +153,7 @@ namespace HereFishy
                     rope.gameObject.SetActive(false);
                 }
             }
+            AccessTools.FieldRefAccess<Bobber, StudioEventEmitter>(rod.bobber, "eventEmitter_FishOnHook").Stop();
             running = false;
             yield break;
         }
