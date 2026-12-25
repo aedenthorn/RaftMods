@@ -132,14 +132,25 @@ namespace QuickStore
                     {
                         if (ic?.collectedItems?.Count < 1)
                             continue;
-
                         for (int k = ic.collectedItems.Count - 1; k >= 0; k--)
                         {
-                            PickupItem_Networked pin = ic.collectedItems[k];
-                            if (pin?.gameObject?.activeSelf != true || pin?.PickupItem?.yieldHandler?.Yield == null || pin.PickupItem.yieldHandler.Yield.Count <= 0)
+                            PickupItem_Networked pin = null;
+                            try
+                            {
+                                pin = ic.collectedItems[k];
+                                if (pin == null || pin.gameObject?.activeSelf != true || pin.PickupItem?.yieldHandler?.Yield?.Count <= 0)
+                                    continue;
+                            }
+                            catch
+                            {
+                                Dbgl($"Error {pin == null}");
+                                Dbgl($"Error {pin.gameObject?.activeSelf}");
+                                Dbgl($"Error {pin.PickupItem?.yieldHandler?.Yield?.Count}");
                                 continue;
+                            }
                             for (int i = pin.PickupItem.yieldHandler.Yield.Count - 1; i >= 0; i--)
                             {
+                                Dbgl($"3");
                                 var yield = pin.PickupItem.yieldHandler.Yield[i];
                                 if (yield?.item == null)
                                 {
@@ -194,7 +205,7 @@ namespace QuickStore
 
                         for (int i = 0; i < pns.Length; i++)
                         {
-                            if (pns[i]?.PickupItem?.yieldHandler != null && pns[i].PickupItem.yieldHandler.Yield.Any())
+                            if (pns[i]?.PickupItem?.yieldHandler?.Yield != null && pns[i].PickupItem.yieldHandler.Yield.Any())
                             {
                                 for (int j = 0; j < pns[i].PickupItem.yieldHandler.Yield.Count; j++)
                                 {
@@ -409,10 +420,12 @@ namespace QuickStore
             }
         }
 
-        private void    TryStore(Vector3 position, Item_Base item, int amount, ref int remain)
+        private void TryStore(Vector3 position, Item_Base item, int amount, ref int remain)
         {
             if (disallowedList.Contains(item.UniqueName) || disallowedTypeList.Contains(item.settings_recipe?.CraftingCategory.ToString()))
                 return;
+            //Dbgl($"Storing {amount}x {item.UniqueName}");
+
             var player = ComponentManager<Raft_Network>.Value.GetLocalPlayer();
             var pi = ComponentManager<PlayerInventory>.Value;
             InventoryPickup ip = AccessTools.FieldRefAccess<PlayerInventory, InventoryPickup>(pi, "inventoryPickup");
